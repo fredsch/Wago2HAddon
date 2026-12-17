@@ -34,11 +34,10 @@ from .const import (
     DEFAULT_RESTORE_STATE,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_UDP_PORT,
-    DOMAIN,
     UID_CONNECTIVITY,
     UID_VERSION,
 )
-from .hub import UdpBindError, WagoHub
+from .hub import UdpBindError, WagoConfigEntry, WagoData, WagoHub
 from .models import (
     AnalogInput,
     DaliOutput,
@@ -126,7 +125,7 @@ def _async_move_host_out_of_options(hass: HomeAssistant, entry: ConfigEntry) -> 
     )
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_setup_entry(hass: HomeAssistant, entry: WagoConfigEntry) -> bool:
     """Set up Wago2HAddon from a config entry."""
     _async_move_host_out_of_options(hass, entry)
     data = {**entry.data, **entry.options}
@@ -134,6 +133,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     hub = WagoHub(
         hass,
+        entry_id=entry.entry_id,
         host=host,
         modbus_port=data.get(CONF_MODBUS_PORT, DEFAULT_MODBUS_PORT),
         udp_port=data.get(CONF_UDP_PORT, DEFAULT_UDP_PORT),
@@ -164,26 +164,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             if devices:
                 _async_remove_stale_entities(hass, entry, host, devices)
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
-        "hub": hub,
-        "devices": devices,
-        "scan_interval": data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-        "multi_click_ms": data.get(CONF_MULTI_CLICK_MS, DEFAULT_MULTI_CLICK_MS),
-        "long_press_ms": data.get(CONF_LONG_PRESS_MS, DEFAULT_LONG_PRESS_MS),
-        "restore_state": data.get(CONF_RESTORE_STATE, DEFAULT_RESTORE_STATE),
-    }
+    entry.runtime_data = WagoData(
+        hub=hub,
+        devices=devices,
+        scan_interval=data.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
+        multi_click_ms=data.get(CONF_MULTI_CLICK_MS, DEFAULT_MULTI_CLICK_MS),
+        long_press_ms=data.get(CONF_LONG_PRESS_MS, DEFAULT_LONG_PRESS_MS),
+        restore_state=data.get(CONF_RESTORE_STATE, DEFAULT_RESTORE_STATE),
+    )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_update_listener))
     return True
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: WagoConfigEntry) -> bool:
     """Unload a config entry."""
     unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unload_ok:
-        store = hass.data[DOMAIN].pop(entry.entry_id)
-        await store["hub"].async_shutdown()
+        await entry.runtime_data.hub.async_shutdown()
     return unload_ok
 
 

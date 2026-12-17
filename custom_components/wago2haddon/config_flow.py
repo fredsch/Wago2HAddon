@@ -18,6 +18,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
 from .const import (
+    MODBUS_SLAVE_ID,
     CONF_HEARTBEAT_INTERVAL,
     CONF_HOST,
     CONF_LOCAL_IP,
@@ -37,6 +38,7 @@ from .const import (
     DEFAULT_UDP_PORT,
     DOMAIN,
 )
+from .modbus_tcp import ModbusError, ModbusTcpClient
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -95,6 +97,20 @@ async def _validate_xml(hass: HomeAssistant, user_input: dict[str, Any]) -> dict
     return {}
 
 
+async def _can_connect(host: str, port: int) -> bool:
+    """Return True if the PLC answers a harmless Modbus read (FC1, coil 0)."""
+    client = ModbusTcpClient(host, port, slave=MODBUS_SLAVE_ID, timeout=5.0)
+    try:
+        await client.connect()
+        await client.read_coils(0, 1)
+    except ModbusError as err:
+        _LOGGER.debug("Modbus test of %s:%s failed: %s", host, port, err)
+        return False
+    finally:
+        await client.close()
+    return True
+
+
 async def async_migrate_host(
     hass: HomeAssistant, entry: ConfigEntry, old_host: str, new_host: str
 ) -> None:
@@ -116,7 +132,9 @@ async def async_migrate_host(
     await er.async_migrate_entries(hass, entry.entry_id, _migrate)
 
     dev_reg = dr.async_get(hass)
-    device = dev_reg.async_get_device(identifiers={(DOMAIN, old_host)})
+    device = dev_reg.async_get_device_by_identifier(
+        (DOMAIN, old_host), entry.entry_id
+    )
     if device is not None:
         dev_reg.async_update_device(
             device.id,
@@ -140,6 +158,10 @@ class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
             if not errors:
                 await self.async_set_unique_id(host)
                 self._abort_if_unique_id_configured()
+                port = user_input.get(CONF_MODBUS_PORT, DEFAULT_MODBUS_PORT)
+                if not await _can_connect(host, port):
+                    errors["base"] = "cannot_connect"
+            if not errors:
                 # strip empty optional strings
                 clean = {k: v for k, v in user_input.items() if v != ""}
                 clean[CONF_HOST] = host
@@ -153,9 +175,9 @@ class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Change the PLC address while keeping all entities and their ids."""
-        entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
-        assert entry is not None
+        entry = self._get_reconfigure_entry()
         old_host = entry.data[CONF_HOST]
+        errors: dict[str, str] = {}
 
         if user_input is not None:
             new_host = user_input[CONF_HOST].strip()
@@ -164,7 +186,13 @@ class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
             for other in self._async_current_entries(include_ignore=False):
                 if other.entry_id != entry.entry_id and other.unique_id == new_host:
                     return self.async_abort(reason="already_configured")
+            port = {**entry.data, **entry.options}.get(
+                CONF_MODBUS_PORT, DEFAULT_MODBUS_PORT
+            )
+            if not await _can_connect(new_host, port):
+                errors["base"] = "cannot_connect"
 
+        if user_input is not None and not errors:
             # Re-key the registries while the entry is unloaded, then reload.
             await self.hass.config_entries.async_unload(entry.entry_id)
             try:
@@ -194,12 +222,13 @@ class WagoConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=vol.Schema(
                 {vol.Required(CONF_HOST, default=old_host): str}
             ),
+            errors=errors,
         )
 
     @staticmethod
     @callback
     def async_get_options_flow(entry: ConfigEntry) -> OptionsFlow:
-        return WagoOptionsFlow(entry)
+        return WagoOptionsFlow()
 
 
 class WagoOptionsFlow(OptionsFlow):
@@ -208,9 +237,6 @@ class WagoOptionsFlow(OptionsFlow):
     The PLC address is not an option: it keys the entity unique_ids, so it is
     changed through "Reconfigure", which migrates the registries.
     """
-
-    def __init__(self, entry: ConfigEntry) -> None:
-        self._entry = entry
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -222,7 +248,7 @@ class WagoOptionsFlow(OptionsFlow):
                 clean = {k: v for k, v in user_input.items() if v != ""}
                 return self.async_create_entry(title="", data=clean)
 
-        merged = {**self._entry.data, **self._entry.options}
+        merged = {**self.config_entry.data, **self.config_entry.options}
         return self.async_show_form(
             step_id="init",
             data_schema=_schema(merged, include_host=False),

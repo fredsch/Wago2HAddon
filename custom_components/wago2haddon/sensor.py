@@ -8,28 +8,29 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.event import async_track_time_interval
 
-from .const import DOMAIN, UID_VERSION
+from .const import UID_VERSION
 from .entity import WagoEntity
-from .hub import WagoHub
+from .hub import WagoConfigEntry, WagoHub
 from .models import AnalogInput, WagoIO
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: WagoConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    store = hass.data[DOMAIN][entry.entry_id]
-    hub: WagoHub = store["hub"]
-    scan = timedelta(seconds=store["scan_interval"])
+    store = entry.runtime_data
+    hub: WagoHub = store.hub
+    scan = timedelta(seconds=store.scan_interval)
     entities: list[SensorEntity] = [WagoVersionSensor(hub)]
     entities += [
         WagoAnalogSensor(hub, io, scan)
-        for io in store["devices"]
+        for io in store.devices
         if isinstance(io, AnalogInput)
     ]
     async_add_entities(entities)
@@ -39,13 +40,14 @@ class WagoVersionSensor(WagoEntity, SensorEntity):
     """Shows the Calaos program version reported by the PLC."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_has_entity_name = True
+    _attr_translation_key = "calaos_version"
     _attr_icon = "mdi:chip"
 
     def __init__(self, hub: WagoHub) -> None:
         io = WagoIO(io_id=UID_VERSION, name="version Calaos",
                     io_type="version", host=hub.host)
         super().__init__(hub, io)
-        self._attr_name = f"Wago {hub.host} version Calaos"
 
     @property
     def available(self) -> bool:

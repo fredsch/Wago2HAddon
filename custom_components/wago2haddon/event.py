@@ -4,25 +4,26 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from homeassistant.components.event import EventEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from .const import DOMAIN, RESYNC_GRACE
 from .entity import WagoEntity
-from .hub import WagoHub
+from .hub import WagoConfigEntry, WagoHub
 from .input_decoder import InputDecoder
 from .models import DigitalInput
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: WagoConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    store = hass.data[DOMAIN][entry.entry_id]
-    hub: WagoHub = store["hub"]
+    store = entry.runtime_data
+    hub: WagoHub = store.hub
     entities = [
-        WagoInputEvent(hub, io, store["multi_click_ms"], store["long_press_ms"])
-        for io in store["devices"]
+        WagoInputEvent(hub, io, store.multi_click_ms, store.long_press_ms)
+        for io in store.devices
         if isinstance(io, DigitalInput)
     ]
     async_add_entities(entities)

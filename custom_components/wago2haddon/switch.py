@@ -2,13 +2,11 @@
 from __future__ import annotations
 
 from homeassistant.components.switch import SwitchDeviceClass, SwitchEntity
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN
 from .entity import WagoDigitalOutputEntity
-from .hub import WagoHub
+from .hub import WagoConfigEntry, WagoHub
 from .models import DigitalOutput
 
 # Optional icon per Calaos io_style, to make the purpose obvious in the UI.
@@ -21,13 +19,15 @@ _STYLE_ICONS = {
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: WagoConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    store = hass.data[DOMAIN][entry.entry_id]
-    hub: WagoHub = store["hub"]
+    store = entry.runtime_data
+    hub: WagoHub = store.hub
     entities = [
         WagoSwitch(hub, io)
-        for io in store["devices"]
+        for io in store.devices
         if isinstance(io, DigitalOutput) and not io.as_light
     ]
     async_add_entities(entities)

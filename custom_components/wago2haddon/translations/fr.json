@@ -26,7 +26,8 @@
       }
     },
     "error": {
-      "xml_not_found": "Le fichier io.xml est introuvable à ce chemin."
+      "xml_not_found": "Le fichier io.xml est introuvable à ce chemin.",
+      "cannot_connect": "Impossible de joindre l'automate en Modbus/TCP. Vérifiez l'adresse, le port, et que l'automate est sous tension."
     },
     "abort": {
       "already_configured": "Cet automate est déjà configuré.",
@@ -70,6 +71,16 @@
             }
           }
         }
+      }
+    },
+    "binary_sensor": {
+      "connectivity": {
+        "name": "Connectivité"
+      }
+    },
+    "sensor": {
+      "calaos_version": {
+        "name": "Version Calaos"
       }
     }
   }

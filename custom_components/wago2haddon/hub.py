@@ -7,7 +7,9 @@ import logging
 import socket
 from collections import deque
 from collections.abc import Callable
+from dataclasses import dataclass
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 
@@ -26,6 +28,7 @@ from .const import (
     UDP_BIND_ATTEMPTS,
 )
 from .helpers import output_address, readback_addresses
+from .models import WagoIO
 from .modbus_tcp import ModbusError, ModbusTcpClient
 
 _LOGGER = logging.getLogger(__name__)
@@ -82,6 +85,7 @@ class WagoHub:
     def __init__(
         self,
         hass: HomeAssistant,
+        entry_id: str,
         host: str,
         modbus_port: int,
         udp_port: int,
@@ -89,6 +93,7 @@ class WagoHub:
         local_ip: str | None,
     ) -> None:
         self.hass = hass
+        self.entry_id = entry_id
         self.host = host
         self.udp_port = udp_port
         self.heartbeat_interval = heartbeat_interval
@@ -302,7 +307,11 @@ class WagoHub:
             return
         self.sw_version = version
         registry = dr.async_get(self.hass)
-        device = registry.async_get_device(identifiers={(DOMAIN, self.host)})
+        # Identifiers are only unique per config entry since HA 2026.9: look
+        # the device up within this entry (never `async_get_device`).
+        device = registry.async_get_device_by_identifier(
+            (DOMAIN, self.host), self.entry_id
+        )
         if device is not None and device.sw_version != version:
             registry.async_update_device(device.id, sw_version=version)
 
@@ -573,3 +582,18 @@ class WagoHub:
             if len(parts) >= 2:
                 return parts[1]
             return None
+
+
+@dataclass
+class WagoData:
+    """Runtime data of a config entry (``entry.runtime_data``)."""
+
+    hub: WagoHub
+    devices: list[WagoIO]
+    scan_interval: int
+    multi_click_ms: int
+    long_press_ms: int
+    restore_state: bool
+
+
+type WagoConfigEntry = ConfigEntry[WagoData]

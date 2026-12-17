@@ -26,10 +26,11 @@ class WagoEntity(Entity):
         self._hub = hub
         self._io = io
         self._attr_unique_id = f"{hub.host}_{io.io_id}"
-        name = io.name
-        if io.room:
-            name = f"{io.room} - {io.name}"
-        self._attr_name = name
+        # IO entities keep their Calaos name ("Room - Name"). Entities with
+        # has_entity_name=True (the per-PLC diagnostics) use a translated name
+        # (translation_key) shown after the device name instead.
+        if not self._attr_has_entity_name:
+            self._attr_name = f"{io.room} - {io.name}" if io.room else io.name
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, hub.host)},
             name=f"Wago PLC {hub.host}",

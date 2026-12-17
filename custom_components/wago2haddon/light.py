@@ -9,25 +9,25 @@ from homeassistant.components.light import (
     ColorMode,
     LightEntity,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import DOMAIN
 from .entity import WagoDigitalOutputEntity, WagoEntity
-from .hub import WagoHub
+from .hub import WagoConfigEntry, WagoHub
 from .models import DaliOutput, DaliRGBOutput, DigitalOutput
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: WagoConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    store = hass.data[DOMAIN][entry.entry_id]
-    hub: WagoHub = store["hub"]
-    restore: bool = store["restore_state"]
+    store = entry.runtime_data
+    hub: WagoHub = store.hub
+    restore: bool = store.restore_state
     entities: list[LightEntity] = []
-    for io in store["devices"]:
+    for io in store.devices:
         if isinstance(io, DigitalOutput) and io.as_light:
             entities.append(WagoDigitalLight(hub, io))
         elif isinstance(io, DaliOutput):

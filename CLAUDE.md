@@ -143,13 +143,17 @@ re-checking those sources.**
 
 ## Editing conventions
 
-- Target modern Home Assistant (2024.4+; the config flow already uses
-  `ConfigFlowResult`). Python 3.12+, `from __future__ import annotations`.
+- Minimum Home Assistant **2026.8** (`hacs.json`), no compatibility shims for
+  older versions. Python 3.13+, `from __future__ import annotations`.
+- Per-entry data lives in `entry.runtime_data` (`WagoData`, typed
+  `WagoConfigEntry`, both in `hub.py`); never `hass.data`. Platforms take
+  `AddConfigEntryEntitiesCallback`.
 - Keep the address translation centralized in `hub.py`
   (`read_digital_input`, `set_digital_output`, `read_digital_output`,
   `read_analog`). Entities should not compute Modbus offsets themselves.
 - New config options: add to `const.py`, the `_schema()` in `config_flow.py`, the
-  `hass.data` store in `__init__.py`, `strings.json`, and both translation files.
+  `WagoData` fields (`hub.py`) and `__init__.py`, `strings.json`, and both
+  translation files.
 - Verify any unfamiliar Home Assistant import path against the HA source before
   using it (see pitfalls) — a wrong module path surfaces as a *misleading*
   "Platform X not found" error.
@@ -184,6 +188,13 @@ You cannot `import homeassistant.*` directly. Use these instead:
 - Never `reuse_port` the UDP socket (see invariants).
 - Never poll DALI state periodically.
 - Never trust a UDP datagram without checking its source IP.
+- Never call `device_registry.async_get_device(identifiers=...)`: deprecated
+  since HA 2026.9 (identifiers are only unique per config entry), breaks in
+  2027.8. Use `async_get_device_by_identifier((DOMAIN, host), entry_id)`. The CI
+  fails if `async_get_device(` appears.
+- Diagnostic entities use `has_entity_name = True` + `translation_key` (names in
+  `strings.json` / translations). IO entities keep `has_entity_name = False` and
+  their Calaos name ("Room - Name"): switching them would rename every entity.
 - Do not skip `super().async_added_to_hass()` in entity subclasses.
 - `manifest.json` `codeowners` must be a **list** of `@`-prefixed usernames, e.g.
   `["@fredsch"]` — a bare string fails hassfest validation.
