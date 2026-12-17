@@ -7,26 +7,27 @@ from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import DOMAIN, RESYNC_GRACE, UID_CONNECTIVITY
+from .const import RESYNC_GRACE, UID_CONNECTIVITY
 from .entity import WagoEntity
-from .hub import WagoHub
+from .hub import WagoConfigEntry, WagoHub
 from .models import DigitalInput, WagoIO
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: WagoConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    store = hass.data[DOMAIN][entry.entry_id]
-    hub: WagoHub = store["hub"]
+    store = entry.runtime_data
+    hub: WagoHub = store.hub
     entities: list[BinarySensorEntity] = [WagoConnectivitySensor(hub)]
     entities += [
         WagoInputBinarySensor(hub, io)
-        for io in store["devices"]
+        for io in store.devices
         if isinstance(io, DigitalInput)
     ]
     async_add_entities(entities)
@@ -40,12 +41,13 @@ class WagoConnectivitySensor(WagoEntity, BinarySensorEntity):
 
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_has_entity_name = True
+    _attr_translation_key = "connectivity"
 
     def __init__(self, hub: WagoHub) -> None:
         io = WagoIO(io_id=UID_CONNECTIVITY, name="connectivité",
                     io_type="connectivity", host=hub.host)
         super().__init__(hub, io)
-        self._attr_name = f"Wago {hub.host} connectivité"
 
     @property
     def available(self) -> bool:

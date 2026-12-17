@@ -26,7 +26,8 @@
       }
     },
     "error": {
-      "xml_not_found": "The io.xml file was not found at this path."
+      "xml_not_found": "The io.xml file was not found at this path.",
+      "cannot_connect": "Could not reach the PLC over Modbus/TCP. Check the address and the port, and that the PLC is powered on."
     },
     "abort": {
       "already_configured": "This PLC is already configured.",
@@ -70,6 +71,16 @@
             }
           }
         }
+      }
+    },
+    "binary_sensor": {
+      "connectivity": {
+        "name": "Connectivity"
+      }
+    },
+    "sensor": {
+      "calaos_version": {
+        "name": "Calaos version"
       }
     }
   }

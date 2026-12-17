@@ -50,6 +50,8 @@ Unlike HA's Modbus TCP protocol, this model suffers from no latency and provides
 - The `IO.XML` file to be retrieved using [Calaos Installer](https://www.calaos.fr/download/stable/calaos_installer/) or via SSH from the Calaos server
 
 ## Installation
+Requires **Home Assistant 2026.8 or later**.
+
 1. Install this integration with HACS or HACS → ⋮ menu → Custom repositories → add this repository's URL, category Integration.
 
 [![Open HACS Repository on My Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=fredsch&repository=Wago2HAddon&category=integration)

@@ -13,7 +13,7 @@ jobs:
     name: Hassfest (Home Assistant manifest & translations)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: home-assistant/actions/hassfest@master
 
   hacs:
@@ -31,8 +31,8 @@ jobs:
     name: Ruff + unit tests
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Install tools
@@ -41,5 +41,12 @@ jobs:
         run: python -m py_compile custom_components/wago2haddon/*.py
       - name: Ruff
         run: ruff check .
+      - name: Forbidden Home Assistant APIs
+        # device_registry.async_get_device is deprecated (breaks in HA 2027.8):
+        # use async_get_device_by_identifier(identifier, config_entry_id)
+        run: |
+          if grep -rn "async_get_device(" custom_components; then
+            echo "::error::use async_get_device_by_identifier instead"; exit 1
+          fi
       - name: Unit tests (Home-Assistant-free modules)
         run: pytest -v

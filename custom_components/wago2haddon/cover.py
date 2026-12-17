@@ -17,16 +17,15 @@ from homeassistant.components.cover import (
     CoverEntity,
     CoverEntityFeature,
 )
-from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .const import COVER_STATE_WRITE_INTERVAL, DOMAIN
+from .const import COVER_STATE_WRITE_INTERVAL
 from .entity import WagoEntity
 from .helpers import reverse_wait
-from .hub import WagoHub
+from .hub import WagoConfigEntry, WagoHub
 from .models import ShutterOutput
 
 _LOGGER = logging.getLogger(__name__)
@@ -35,14 +34,16 @@ _TICK = 0.2  # seconds between position computations while moving
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
+    hass: HomeAssistant,
+    entry: WagoConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    store = hass.data[DOMAIN][entry.entry_id]
-    hub: WagoHub = store["hub"]
-    restore: bool = store["restore_state"]
+    store = entry.runtime_data
+    hub: WagoHub = store.hub
+    restore: bool = store.restore_state
     entities = [
         WagoShutter(hub, io, restore)
-        for io in store["devices"]
+        for io in store.devices
         if isinstance(io, ShutterOutput)
     ]
     async_add_entities(entities)

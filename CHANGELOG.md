@@ -8,6 +8,27 @@ and the project follows [semantic versioning](https://semver.org/).
 > version numbers in `manifest.json` (1.0.0 … 1.0.9, plus 1.0.8.1). They were
 > renumbered `0.0.x` to match the GitHub release tags; the content is unchanged.
 
+## [0.2.0] - 2026-12-17
+
+### Changed
+- **Minimum Home Assistant version: 2026.8.** Older versions are no longer
+  supported (HACS will not offer this update to them).
+- The device of the PLC is now looked up with the device registry API of
+  HA 2026.8+ (`async_get_device_by_identifier`). This removes the startup
+  warning *"calls `device_registry.async_get_device`, which is deprecated"*
+  shown by HA 2026.9+, and avoids a failure from HA 2027.8.
+- Adding the integration (and Reconfigure) now **tests the Modbus/TCP
+  connection** to the PLC and shows an error if it cannot be reached, instead
+  of creating an entry that never comes online.
+- The diagnostic entities (connectivity, Calaos version) get **translated
+  names** (English / French) shown after the device name, e.g.
+  "Wago PLC 192.168.1.10 Connectivité". Their `entity_id` does not change;
+  the names of the IO entities do not change either.
+- Internal modernisation: per-entry data in `entry.runtime_data`, typed config
+  entry, current options-flow and reconfigure-flow APIs.
+- CI: GitHub Actions updated to current versions (Node 24), and a check that
+  rejects the deprecated device-registry call.
+
 ## [0.1.0] - 2026-11-23
 
 ### Added
@@ -178,7 +199,8 @@ and the project follows [semantic versioning](https://semver.org/).
 - Suspension of the PLC's internal program through a periodic heartbeat.
 - Import of the Calaos `io.xml` file to create all entities automatically.
 
-[0.1.0]: https://github.com/fredsch/Wago2HAddon/compare/0.0.9...0.1.0
+[0.2.0]: https://github.com/fredsch/Wago2HAddon/compare/0.1.0...0.2.0
+[0.1.0]: https://github.com/fredsch/Wago2HAddon/releases/tag/0.1.0
 [0.0.9]: https://github.com/fredsch/Wago2HAddon/releases/tag/0.0.9
 [0.0.8]: https://github.com/fredsch/Wago2HAddon/releases/tag/0.0.8
 [0.0.7]: https://github.com/fredsch/Wago2HAddon/releases/tag/0.0.7
